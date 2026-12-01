@@ -144,3 +144,22 @@ test('an update waits for closing the app and preserves the recorded trace', asy
     await context.request.post('/__test/release', { data: { release: null } });
   }
 });
+
+test('canonical index redirect remains navigable online and offline', async ({ context, page }) => {
+  await prepare(context, page);
+  expect(await page.evaluate(async () => {
+    const key = (await caches.keys()).find(key => key.startsWith('marine-gps-shell-'));
+    return (await (await caches.open(key)).match(new URL('index.html', location.href))).redirected;
+  })).toBe(true);
+  for (const offline of [false, true]) {
+    await context.setOffline(offline);
+    for (const path of ['/#carte', '/index.html#carte']) {
+      await page.goto(path);
+      const response = await page.reload();
+      expect(response.fromServiceWorker()).toBe(true);
+      await expect(page.locator('#track-record')).toBeEnabled();
+      await page.reload();
+      await expect(page.locator('#track-record')).toBeEnabled();
+    }
+  }
+});

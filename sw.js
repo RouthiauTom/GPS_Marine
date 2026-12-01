@@ -1,6 +1,6 @@
 // Bump the release whenever a precached file changes. Updates wait until all
 // existing app windows close; never reload an active navigation session.
-const RELEASE = '1.11.0';
+const RELEASE = '1.11.1';
 const CACHE_PREFIX = `marine-gps-shell-${encodeURIComponent(self.registration.scope)}-`;
 const CACHE_NAME = `${CACHE_PREFIX}${RELEASE}`;
 const FILES = [
@@ -56,6 +56,15 @@ self.addEventListener('fetch', event => {
   if (!FILES.includes(key)) return;
   event.respondWith((async () => {
     const cache = await caches.open(CACHE_NAME);
-    return (await cache.match(key)) || fetch(event.request);
+    const cached = await cache.match(key);
+    // Cloudflare redirects index.html to /. A cached response retains that
+    // redirect history, which browsers reject for navigation (redirect: manual).
+    // Serve the same HTML as a fresh response, without the redirect history.
+    if (cached && isHome && cached.redirected) {
+      return new Response(cached.body, {
+        status: cached.status, statusText: cached.statusText, headers: cached.headers
+      });
+    }
+    return cached || fetch(event.request);
   })());
 });

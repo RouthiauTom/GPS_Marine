@@ -19,6 +19,12 @@ class Handler(SimpleHTTPRequestHandler):
         self.end_headers()
 
     def do_GET(self):
+        # Match Cloudflare's canonical index.html redirect, including subpaths.
+        if self.path.split('?')[0] in ('/index.html', '/marine/index.html'):
+            self.send_response(307)
+            self.send_header('Location', self.path.split('?')[0][:-len('index.html')])
+            self.end_headers()
+            return
         if self.path == '/sw.js' and Handler.release_override:
             script = (ROOT / 'sw.js').read_text()
             script = re.sub(r"const RELEASE = '[^']+'", f"const RELEASE = {json.dumps(Handler.release_override)}", script)
